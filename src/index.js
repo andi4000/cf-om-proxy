@@ -9,7 +9,28 @@
  */
 
 export default {
-	async fetch(request, env, ctx) {
-		return new Response("Hello World!");
-	},
+  async fetch(req, env) {
+    if (!env.UPSTREAM) throw new Error("UPSTREAM env var is not set");
+
+    const url = new URL(req.url);
+    const up = new URL(url.pathname, env.UPSTREAM);
+    for (const [k, v] of url.searchParams) up.searchParams.set(k, v);
+
+    // round coords (~1 km) so nearby clients share a cache entry
+    for (const k of ["latitude", "longitude"]) {
+      const v = up.searchParams.get(k);
+      if (v) up.searchParams.set(k, v.split(",")
+        .map(x => parseFloat(x).toFixed(2)).join(","));
+    }
+    up.searchParams.sort();
+
+    const res = await fetch(up, {
+      cf: {
+        cacheEverything: true,
+        cacheTtlByStatus: { "200-299": 900, "400-599": 0 }, // don't cache 429s
+      },
+    });
+    return new Response(res.body, res);
+  },
 };
+
