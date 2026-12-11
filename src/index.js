@@ -14,6 +14,12 @@ export default {
 
 		const url = new URL(req.url);
 
+		// debug: /fail/<code>/... returns the status without calling upstream
+		const m = url.pathname.match(/^\/fail\/([45]\d\d)(\/.*)?$/);
+		if (m) {
+			return Response.json({ error: true, reason: `Simulated ${m[1]} from proxy` }, { status: Number(m[1]) });
+		}
+
 		const up = new URL(url.pathname, env.UPSTREAM);
 		for (const [k, v] of url.searchParams) up.searchParams.set(k, v);
 
